@@ -1,0 +1,254 @@
+
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turan Baytak — 2 Telefon Hemşire Edatlar (Offline)</title>
+<style>
+  :root{--bg:#ffffff;--fg:#111827;--muted:#6b7280;--card:#f9fafb;--primary:#111827;--accent:#e5e7eb;--green:#16a34a;--red:#dc2626;}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial}
+  .wrap{max-width:900px;margin:0 auto;padding:20px}
+  h1{font-size:1.6rem;margin:0 0 .25rem} .sub{color:var(--muted);font-size:.9rem}
+  .bar{display:flex;gap:8px;margin-top:10px}
+  select,button,input{font-size:1rem;border:1px solid var(--accent);border-radius:12px;padding:.6rem .8rem;background:#fff;color:var(--fg)}
+  button.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .card{margin-top:16px;background:var(--card);border-radius:16px;padding:16px;border:1px solid var(--accent)}
+  .q-en{font-weight:700;font-size:1.1rem} .q-tr{color:var(--muted);font-size:.95rem;margin-top:4px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+  .pill{border-radius:12px;padding:.5rem .7rem;border:1px solid var(--accent);background:#fff}
+  .ok{background:#ecfdf5;border-color:#bbf7d0} .bad{background:#fef2f2;border-color:#fecaca}
+  .fb{margin-top:12px;padding:10px;border-radius:12px}
+  .fb.ok{background:#ecfdf5} .fb.bad{background:#fef2f2}
+  .list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+  .item{background:#fff;border:1px solid var(--accent);border-radius:14px;padding:10px}
+  .small{font-size:.9rem}
+  @media (max-width:480px){ .grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Turan Baytak — 2 Telefon Hemşire Edatlar</h1>
+  <div class="sub">Boşluk doldur • Çoktan seçmeli • Öğren modu (tamamen çevrimdışı çalışır)</div>
+  <div class="bar">
+    <select id="mode">
+      <option value="fill">Boşluk Doldur</option>
+      <option value="mc">Çoktan Seçmeli</option>
+      <option value="learn">Öğren Modu</option>
+    </select>
+  </div>
+
+  <div class="card" id="card"></div>
+  <div class="sub small">İpucu: Bazı cümlelerde birden fazla doğru edat kabul edilir (ör. by/beside/next to).</div>
+</div>
+
+<script>
+const PREPS = [
+  { key: "in", tr: "içinde", whyTr: "Kapalı bir alanın/yerin içinde olma.", whyEn: "Inside an enclosed space.",
+    qa: [
+      { en: "The nurse is ___ the room.", tr: "Hemşire odanın içindedir.", ans: ["in"] },
+      { en: "There is saline ___ the IV bag.", tr: "Serum torbasının içinde serum var.", ans: ["in"] },
+    ]},
+  { key: "on", tr: "üzerinde (temaslı)", whyTr: "Bir yüzeye temas ederek üstünde.", whyEn: "On a surface with contact.",
+    qa: [
+      { en: "The thermometer is ___ the table.", tr: "Termometre masanın üzerindedir.", ans: ["on"] },
+      { en: "The ID card is ___ the uniform.", tr: "Kimlik kartı üniformanın üzerindedir.", ans: ["on"] },
+    ]},
+  { key: "at", tr: "-de/-da (nokta)", whyTr: "Belirli bir nokta/konum.", whyEn: "Point location.",
+    qa: [
+      { en: "The doctor is ___ the nurse station.", tr: "Doktor hemşire istasyonundadır.", ans: ["at"] },
+      { en: "Her shift starts ___ 8:00.", tr: "Vardiyası 8:00'de başlar.", ans: ["at"] },
+    ]},
+  { key: "under", tr: "altında", whyTr: "Bir şeyin aşağısında.", whyEn: "Below something.",
+    qa: [
+      { en: "The pillow is ___ his head.", tr: "Yastık başının altındadır.", ans: ["under"] },
+      { en: "The box is ___ the bed.", tr: "Kutu yatağın altındadır.", ans: ["under"] },
+    ]},
+  { key: "above", tr: "yukarısında (temassız)", whyTr: "Temassız şekilde daha yüksekte.", whyEn: "Higher than, not touching.",
+    qa: [{ en: "The monitor is ___ the bed.", tr: "Monitör yatağın yukarısındadır.", ans: ["above"] }]},
+  { key: "below", tr: "aşağısında", whyTr: "Daha aşağı konum.", whyEn: "Lower than.",
+    qa: [{ en: "The heart is ___ the lungs.", tr: "Kalp akciğerlerin aşağısındadır.", ans: ["below"] }]},
+  { key: "by", tr: "yanında", whyTr: "Hemen yakın/bitişik.", whyEn: "Close by / next to.",
+    qa: [{ en: "The wheelchair is ___ the door.", tr: "Tekerlekli sandalye kapının yanındadır.", ans: ["by","beside","next to"] }]},
+  { key: "beside", tr: "yanında", whyTr: "'by' ile benzer.", whyEn: "Similar to 'by'.",
+    qa: [{ en: "A stretcher is ___ the wheelchair.", tr: "Bir sedye tekerlekli sandalyenin yanındadır.", ans: ["beside","by","next to"] }]},
+  { key: "next to", tr: "bitişiğinde", whyTr: "Doğrudan bitişik.", whyEn: "Directly adjacent.",
+    qa: [{ en: "The patient's wife sits ___ him.", tr: "Hastanın eşi onun yanında oturur.", ans: ["next to","by","beside"] }]},
+  { key: "near", tr: "yakınında", whyTr: "Yakın ama bitişik değil.", whyEn: "Close, not adjacent.",
+    qa: [{ en: "Room 8 is ___ the emergency exit.", tr: "8 numaralı oda acil çıkışın yakınındadır.", ans: ["near"] }]},
+  { key: "between", tr: "arasında (iki)", whyTr: "İki şeyin ortası.", whyEn: "In the middle of two.",
+    qa: [{ en: "He sits ___ two patients.", tr: "İki hastanın arasında oturur.", ans: ["between"] }]},
+  { key: "behind", tr: "arkasında", whyTr: "Arka tarafta.", whyEn: "At the back.",
+    qa: [{ en: "The child stands ___ them.", tr: "Çocuk onların arkasında durur.", ans: ["behind"] }]},
+  { key: "in front of", tr: "önünde", whyTr: "Ön/karşısında.", whyEn: "In front / facing.",
+    qa: [{ en: "The doctor stands ___ them.", tr: "Doktor onların önünde durur.", ans: ["in front of"] }]},
+  { key: "inside", tr: "içinde", whyTr: "Bir şeyin içinde.", whyEn: "Inside something.",
+    qa: [{ en: "She removes her gloves ___ the room.", tr: "Eldivenlerini odanın içinde çıkarır.", ans: ["inside","in"] }]},
+  { key: "outside", tr: "dışında", whyTr: "Yapının dışında.", whyEn: "Outside a place.",
+    qa: [{ en: "The ambulance is ___ the hospital.", tr: "Ambulans hastanenin dışındadır.", ans: ["outside"] }]},
+  { key: "through", tr: "içinden", whyTr: "Bir alanın içinden geçerek.", whyEn: "Passing within.",
+    qa: [
+      { en: "She walks ___ the corridor.", tr: "Koridorun içinden yürür.", ans: ["through"] },
+      { en: "She walks ___ the main entrance.", tr: "Ana girişin içinden yürür.", ans: ["through"] },
+    ]},
+  { key: "across", tr: "karşıya", whyTr: "Bir yüzeyi bir yandan öbür yana.", whyEn: "Across a surface.",
+    qa: [{ en: "The patient walks ___ the street.", tr: "Hasta caddeden karşıya yürür.", ans: ["across"] }]},
+  { key: "around", tr: "etrafında", whyTr: "Çevresinde dolaşma.", whyEn: "Around the perimeter.",
+    qa: [{ en: "The nurse walks ___ the bed.", tr: "Hemşire yatağın etrafında yürür.", ans: ["around"] }]},
+  { key: "to", tr: "-e/-a (yönelme)", whyTr: "Bir hedefe hareket.", whyEn: "To a destination.",
+    qa: [
+      { en: "She goes ___ Room 8.", tr: "8 numaralı odaya gider.", ans: ["to"] },
+      { en: "She walks ___ her car.", tr: "Arabaya doğru yürür.", ans: ["to","toward"] },
+    ]},
+  { key: "from", tr: "-den/-dan", whyTr: "Başlangıç noktası.", whyEn: "Origin.",
+    qa: [
+      { en: "She takes a file ___ the drawer.", tr: "Dosyayı çekmeceden alır.", ans: ["from"] },
+      { en: "A call came ___ the lab.", tr: "Laboratuvardan bir arama geldi.", ans: ["from"] },
+    ]},
+  { key: "into", tr: "içine", whyTr: "İçeriye doğru hareket.", whyEn: "Motion into.",
+    qa: [
+      { en: "She goes ___ the room.", tr: "Odaya girer.", ans: ["into"] },
+      { en: "She places the IV line ___ the patient's arm.", tr: "Serum hattını hastanın kolunun içine yerleştirir.", ans: ["into"] },
+    ]},
+  { key: "out of", tr: "dışına", whyTr: "İçeriden dışarı.", whyEn: "Out from inside.",
+    qa: [{ en: "The doctor comes ___ the elevator.", tr: "Doktor asansörden çıkar.", ans: ["out of"] }]},
+  { key: "toward", tr: "-e doğru", whyTr: "Bir yöne yaklaşma.", whyEn: "Approaching a direction.",
+    qa: [{ en: "She moves ___ the bed.", tr: "Yatağa doğru ilerler.", ans: ["toward","towards"] }]},
+  { key: "away from", tr: "-den uzak", whyTr: "Uzaklaşma.", whyEn: "Moving away.",
+    qa: [{ en: "The patient walks ___ the entrance.", tr: "Hasta girişten uzaklaşır.", ans: ["away from"] }]},
+  { key: "before", tr: "-den önce", whyTr: "Zamansal öncelik.", whyEn: "Earlier than a time.",
+    qa: [{ en: "Wash your hands ___ the procedure.", tr: "İşlemden önce ellerinizi yıkayın.", ans: ["before"] }]},
+  { key: "after", tr: "-den sonra", whyTr: "Zamansal sonralık.", whyEn: "Later than a time.",
+    qa: [{ en: "The nurse checked the baby ___ feeding.", tr: "Hemşire bebeği beslemeden sonra kontrol etti.", ans: ["after"] }]},
+  { key: "during", tr: "sırasında", whyTr: "Bir zaman dilimi boyunca.", whyEn: "Throughout a time period.",
+    qa: [{ en: "The patient slept ___ the operation.", tr: "Hasta ameliyat sırasında uyudu.", ans: ["during"] }]},
+  { key: "until", tr: "-e kadar", whyTr: "Süre sonuna kadar.", whyEn: "Up to the end time.",
+    qa: [{ en: "He must stay ___ the IV finishes.", tr: "Serum bitene kadar kalmalı.", ans: ["until"] }]},
+  { key: "since", tr: "-den beri", whyTr: "Başlangıçtan bugüne.", whyEn: "From then until now.",
+    qa: [{ en: "She has worked here ___ 2020.", tr: "2020'den beri burada çalışıyor.", ans: ["since"] }]},
+  { key: "about", tr: "hakkında", whyTr: "Konu/tema.", whyEn: "Topic/subject.",
+    qa: [{ en: "They talked ___ the new cases.", tr: "Yeni vakalar hakkında konuştular.", ans: ["about"] }]},
+  { key: "by-agent", tr: "tarafından", whyTr: "Edilgende işi yapan.", whyEn: "Agent in passive.",
+    qa: [{ en: "The report was written ___ the doctor.", tr: "Rapor doktor tarafından yazıldı.", ans: ["by"] }]},
+  { key: "over", tr: "üstünde/örtücü", whyTr: "Üstünü kaplayan/üstten.", whyEn: "Covering/above.",
+    qa: [{ en: "The blanket is ___ the patient.", tr: "Battaniye hastanın üstündedir.", ans: ["over"] }]},
+  { key: "among", tr: "arasında (3+)", whyTr: "Üç veya daha fazla şeyin içinde.", whyEn: "Within a group (3+).",
+    qa: [{ en: "The nurse walked ___ the patients.", tr: "Hemşire hastalar arasında yürüdü.", ans: ["among"] }]},
+];
+
+const QUESTIONS = PREPS.flatMap(p => p.qa.map(q => ({...q, key: p.key, whyTr: p.whyTr, whyEn: p.whyEn, trLabel: p.tr })));
+
+const poolAll = Array.from(new Set([
+  "in","on","at","to","from","under","over","above","below","near","between","behind","in front of","by","beside","next to",
+  "through","across","around","into","out of","inside","outside","toward","away from","before","after","during","until","since","about","among"
+]));
+
+function shuffle(a){ a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+const state = { mode: "fill", idx: 0, quiz: shuffle(QUESTIONS).slice(0, 20), input: "", chosen: "", status: "idle" };
+
+const el = (tag, attrs={}, ...children)=>{
+  const node = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)){
+    if (k==="class") node.className = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k==="html") node.innerHTML = v;
+    else node.setAttribute(k,v);
+  }
+  for (const c of children) node.append(c);
+  return node;
+};
+
+function render(){
+  const root = document.getElementById("card");
+  root.innerHTML = "";
+  if (state.mode === "learn") return renderLearn(root);
+  const q = state.quiz[state.idx];
+  root.append(
+    el("div", {class:"q-en"}, q.en.replace("___","_____")),
+    el("div", {class:"q-tr"}, q.tr),
+  );
+
+  if (state.mode === "fill"){
+    const box = el("div", {class:"bar", style:"margin-top:12px;flex-wrap:wrap"});
+    const input = el("input", {value: state.input, oninput: e=>{state.input=e.target.value}, placeholder:"Edatı yaz (ör. in, on, at...)"});
+    const btnCheck = el("button", {class:"primary", onclick: ()=>check()}, "Kontrol");
+    const btnHint = el("button", {onclick: ()=>{state.input=q.ans[0]; render();}}, "İpucu");
+    const btnNext = el("button", {onclick: next}, "Sonraki");
+    box.append(input, btnCheck, btnHint, btnNext);
+    root.append(box);
+  } else if (state.mode === "mc"){
+    const q = state.quiz[state.idx];
+    const picks = new Set([q.ans[0]]);
+    while (picks.size < 4){ picks.add(poolAll[Math.floor(Math.random()*poolAll.length)]); }
+    const options = shuffle(Array.from(picks));
+    const grid = el("div", {class:"grid"});
+    for (const opt of options){
+      const btn = el("button", {class:"pill", onclick: ()=>check(opt)}, opt);
+      grid.append(btn);
+    }
+    root.append(grid);
+  }
+
+  if (state.status !== "idle"){
+    const q = state.quiz[state.idx];
+    const ok = state.status === "correct";
+    const fb = el("div", {class:"fb "+(ok?"ok":"bad")});
+    fb.append(
+      el("div", {class:"small", html:`Answer / <b>Cevap</b>: <b>${q.ans.join(" / ")}</b> — ${q.trLabel}` }),
+      el("div", {class:"small"}, "Sentence (EN): " + q.en.replace("___", state.chosen || q.ans[0])),
+      el("div", {class:"small"}, "Cümle (TR): " + q.tr),
+      el("div", {class:"small"}, "Why (EN): " + q.whyEn),
+      el("div", {class:"small"}, "Neden (TR): " + q.whyTr),
+    );
+    root.append(fb);
+  }
+}
+
+function check(val){
+  const q = state.quiz[state.idx];
+  const v = (val ?? state.input).trim().toLowerCase();
+  state.chosen = v;
+  const ok = q.ans.map(a=>a.toLowerCase()).includes(v);
+  state.status = ok ? "correct" : "wrong";
+  render();
+}
+
+function next(){
+  state.status = "idle";
+  state.input = "";
+  state.chosen = "";
+  state.idx = (state.idx + 1) % state.quiz.length;
+  render();
+}
+
+document.getElementById("mode").addEventListener("change", e=>{
+  state.mode = e.target.value;
+  state.status = "idle";
+  render();
+});
+
+function renderLearn(root){
+  const list = el("div", {class:"list"});
+  PREPS.forEach(p=>{
+    const it = el("div", {class:"item"});
+    it.append(
+      el("div", {class:"small", html:`<b>${p.key.replace("-agent","by")}</b> — ${p.tr}` }),
+      el("div", {class:"small"}, p.whyEn),
+      el("div", {class:"small"}, p.whyTr),
+      el("ul", {class:"small"}),
+    );
+    p.qa.forEach(ex=>{
+      it.lastChild.append(
+        el("li", {}, ex.en.replace("___","…")+" ("+ex.tr+")")
+      );
+    });
+    list.append(it);
+  });
+  root.append(list);
+}
+
+render();
+</script>
+</body>
+</html>
